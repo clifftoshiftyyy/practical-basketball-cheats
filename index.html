@@ -1,0 +1,163 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Practical Basketball</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090909;color:white;font-family:Arial;text-align:center;overflow:hidden}
+header{padding:12px;background:#171717;font-weight:bold;font-size:21px}
+#stats{display:flex;justify-content:space-around;padding:12px;background:#222;font-size:14px}
+canvas{display:block;width:100%;height:45vh;background:#b77b42;touch-action:none}
+.controls{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;padding:12px}
+button{background:#222;color:white;border:1px solid #555;border-radius:12px;padding:13px;font-weight:bold}
+button:active{background:#16a34a}
+.on{background:#087d36}
+#message{color:#a3ffad;min-height:24px}
+#joystick{width:120px;height:90px;background:#252525;border-radius:50%;margin:8px auto;touch-action:none;position:relative}
+#stick{position:absolute;width:42px;height:42px;background:#777;border-radius:50%;left:39px;top:24px}
+</style>
+</head>
+<body>
+<header>🏀 PRACTICAL BASKETBALL</header>
+<div id="stats">
+<div>PTS <b id="score">0</b></div>
+<div>SHOTS <b id="shots">0</b></div>
+<div>TIME <b id="clock">60</b></div>
+</div>
+<canvas id="court"></canvas>
+<div id="message">GET READY TO HOOP!</div>
+<div class="controls">
+<button id="green">AUTO GREEN: OFF</button>
+<button id="dribble">AUTO DRIBBLE: OFF</button>
+<button id="defense">AUTO DEFENSE: ON</button>
+<button id="badges">AUTO BADGES: ON</button>
+</div>
+<div id="joystick"><div id="stick"></div></div>
+<div class="controls">
+<button id="shoot">SHOOT 🏀</button>
+<button id="move">DRIBBLE</button>
+<button id="restart">RESTART</button>
+</div>
+<script>
+const canvas=document.getElementById("court");
+const ctx=canvas.getContext("2d");
+let W=0,H=0;
+function resize(){
+W=canvas.width=canvas.clientWidth;
+H=canvas.height=canvas.clientHeight;
+}
+window.addEventListener("resize",resize);
+resize();
+
+let player={x:W*.5,y:H*.75};
+let defender={x:W*.5,y:H*.35};
+let ball={x:player.x,y:player.y-15};
+let score=0,shots=0,time=60;
+let autoGreen=false,autoDribble=false,autoDefense=true,autoBadges=true;
+let running=true,moveX=0,moveY=0,shooting=false;
+let badges=[];
+
+function toggle(id,label,key){
+document.getElementById(id).onclick=()=>{
+window[key]=!window[key];
+document.getElementById(id).textContent=label+": "+(window[key]?"ON":"OFF");
+document.getElementById(id).classList.toggle("on",window[key]);
+};
+}
+toggle("green","AUTO GREEN","autoGreen");
+toggle("dribble","AUTO DRIBBLE","autoDribble");
+toggle("defense","AUTO DEFENSE","autoDefense");
+toggle("badges","AUTO BADGES","autoBadges");
+
+function draw(){
+ctx.clearRect(0,0,W,H);
+ctx.fillStyle="#b77b42";ctx.fillRect(0,0,W,H);
+ctx.strokeStyle="white";ctx.lineWidth=3;
+ctx.strokeRect(15,10,W-30,H-20);
+ctx.beginPath();ctx.arc(W/2,15,65,0,Math.PI);ctx.stroke();
+ctx.beginPath();ctx.arc(W/2,H-20,65,Math.PI,0);ctx.stroke();
+ctx.fillStyle="#ddd";ctx.fillRect(W/2-40,22,80,7);
+ctx.strokeStyle="#e33";ctx.beginPath();ctx.arc(W/2,42,20,0,Math.PI*2);ctx.stroke();
+
+ctx.fillStyle="#222";ctx.beginPath();ctx.arc(defender.x,defender.y,17,0,Math.PI*2);ctx.fill();
+ctx.fillStyle="#27a7ff";ctx.beginPath();ctx.arc(player.x,player.y,18,0,Math.PI*2);ctx.fill();
+ctx.fillStyle="#ff9d18";ctx.beginPath();ctx.arc(ball.x,ball.y,8,0,Math.PI*2);ctx.fill();
+ctx.strokeStyle="#5a2800";ctx.beginPath();ctx.moveTo(ball.x-7,ball.y);ctx.lineTo(ball.x+7,ball.y);ctx.stroke();
+
+requestAnimationFrame(draw);
+}
+draw();
+
+function update(){
+if(!running)return;
+player.x=Math.max(30,Math.min(W-30,player.x+moveX*(autoDribble?5:3)));
+player.y=Math.max(60,Math.min(H-30,player.y+moveY*(autoDribble?5:3)));
+if(autoDefense){
+defender.x+=(player.x-defender.x)*.018;
+defender.y+=(player.y-defender.y)*.018;
+}
+ball.x=player.x+8;ball.y=player.y-17;
+document.getElementById("clock").textContent=time;
+}
+setInterval(update,30);
+
+function shoot(){
+if(!running)return;
+shots++;
+document.getElementById("shots").textContent=shots;
+let made=autoGreen||Math.random()>.55;
+if(made){
+score+=2;
+document.getElementById("score").textContent=score;
+document.getElementById("message").textContent="GREEN! +2 POINTS!";
+if(autoBadges&&score>=10&&!badges.includes("SCORER")){
+badges.push("SCORER");
+document.getElementById("message").textContent="🏆 SCORER BADGE UNLOCKED!";
+}
+}else{
+document.getElementById("message").textContent="MISSED! TRY AGAIN!";
+}
+}
+document.getElementById("shoot").onclick=shoot;
+document.getElementById("move").onclick=()=>{
+player.x+=Math.random()>.5?35:-35;
+player.x=Math.max(30,Math.min(W-30,player.x));
+};
+
+let joy=document.getElementById("joystick");
+let stick=document.getElementById("stick");
+function joystick(e){
+let r=joy.getBoundingClientRect();
+let x=e.clientX-r.left-r.width/2;
+let y=e.clientY-r.top-r.height/2;
+let len=Math.hypot(x,y)||1;
+x*=Math.min(1,30/len);y*=Math.min(1,30/len);
+stick.style.left=(39+x)+"px";
+stick.style.top=(24+y)+"px";
+moveX=x/30;moveY=y/30;
+}
+joy.addEventListener("pointerdown",e=>{joy.setPointerCapture(e.pointerId);joystick(e)});
+joy.addEventListener("pointermove",e=>{if(e.buttons)joystick(e)});
+function stop(){moveX=0;moveY=0;stick.style.left="39px";stick.style.top="24px";}
+joy.addEventListener("pointerup",stop);
+joy.addEventListener("pointercancel",stop);
+
+document.getElementById("restart").onclick=()=>{
+score=0;shots=0;time=60;running=true;badges=[];
+document.getElementById("score").textContent=0;
+document.getElementById("shots").textContent=0;
+document.getElementById("message").textContent="NEW GAME!";
+};
+setInterval(()=>{
+if(running&&time>0)time--;
+if(time===0){
+running=false;
+document.getElementById("message").textContent="GAME OVER!";
+}
+},1000);
+</script>
+</body>
+</html>
